@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  # Consul Service
+  consul:
+    image: consul:latest
+    container_name: consul
+    ports:
+      - "8500:8500"
+      - "8600:8600/udp"
+    command: agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0
+    networks:
+      - microservices-network
+
+  # Eureka Server (optionnel - pour comparaison)
+  eureka:
+    build: ./eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-network
+    depends_on:
+      - consul
+
+  # Service Voiture avec Eureka
+  service-voiture-eureka:
+    build: ./service-voiture
+    container_name: service-voiture-eureka
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=eureka
+    networks:
+      - microservices-network
+    depends_on:
+      - eureka
+
+  # Service Client avec Eureka
+  service-client-eureka:
+    build: ./service-client
+    container_name: service-client-eureka
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=eureka
+    networks:
+      - microservices-network
+    depends_on:
+      - eureka
+      - service-voiture-eureka
+
+  # Service Voiture avec Consul
+  service-voiture-consul:
+    build: ./service-voiture
+    container_name: service-voiture-consul
+    ports:
+      - "8083:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=consul
+    networks:
+      - microservices-network
+    depends_on:
+      - consul
+
+  # Service Client avec Consul
+  service-client-consul:
+    build: ./service-client
+    container_name: service-client-consul
+    ports:
+      - "8084:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=consul
+    networks:
+      - microservices-network
+    depends_on:
+      - consul
+      - service-voiture-consul
+
+networks:
+  microservices-network:
+    driver: bridge
